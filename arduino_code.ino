@@ -1,62 +1,80 @@
 
+// On importe les bibliothèques nécessaires
 #include <DHT.h>
+#include <SoftwareSerial.h>
 
 // Configuration du capteur DHT11
 #define DHTPIN 2
 #define DHTTYPE DHT11
 
-// Création de l'objet pour le capteur DHT11
+// On crée un objet DHT
 DHT dht(DHTPIN, DHTTYPE);
 
-// Broche du capteur de lumière
+// On définit la broche du capteur de lumière
 const int capteurLumiere = A0;
 
-// Définition du seuil de luminosité
-const int seuil = 500;
+// On définit le seuil de luminosité
+int seuil = 500;
 
-// Fonction exécutée une seule fois au démarrage
+// Configuration du module XBee
+// D9 = réception Arduino (RX)
+// D5 = transmission Arduino (TX)
+SoftwareSerial xbee(9, 5);
+
+// La fonction setup s'exécute une seule fois
 void setup() {
 
-  // Initialisation de la communication série
+  // On démarre la communication avec l'ordinateur
   Serial.begin(9600);
 
-  // Démarrage du capteur DHT11
+  // On démarre la communication avec le XBee
+  xbee.begin(9600);
+
+  // On initialise le capteur DHT11
   dht.begin();
 
+  Serial.println("Initialisation des capteurs et du XBee");
 }
 
-// Fonction exécutée en boucle
+// La fonction loop se répète en continu
 void loop() {
 
-  // Lecture de la valeur du capteur de lumière
-  int valeurLumiere = analogRead(capteurLumiere);
+  // Lecture du capteur de luminosité
+  int luminosite = analogRead(capteurLumiere);
 
-  // Vérification du seuil de luminosité
-  if (valeurLumiere < seuil) {
+  // On détermine si la lumière est détectée
+  int etatLumiere;
 
-    // Afficher 1 si la lumière est détectée
-    Serial.println(1);
+  if (luminosite > seuil) {
 
-  } else {
+    etatLumiere = 0;
 
-    // Afficher 0 si la lumière n'est pas détectée
-    Serial.println(0);
+  }
+  else {
+
+    etatLumiere = 1;
 
   }
 
-  // Lecture de la température en degrés Celsius
+  // Lecture de la température
   float temperature = dht.readTemperature();
 
-  // Lecture du taux d'humidité en pourcentage
+  // Lecture de l'humidité
   float humidite = dht.readHumidity();
 
-  // Vérification des données du DHT11
+  // Vérification des mesures du DHT11
   if (isnan(temperature) || isnan(humidite)) {
 
-    // Affichage d'un message en cas d'erreur
     Serial.println("Erreur de lecture du DHT11");
 
-  } else {
+    xbee.println("ERREUR_CAPTEUR");
+
+  }
+  else {
+
+    // Affichage de la luminosité
+    Serial.print("Luminosite : ");
+    Serial.println(etatLumiere);
 
     // Affichage de la température
     Serial.print("Temperature : ");
@@ -68,13 +86,31 @@ void loop() {
     Serial.print(humidite);
     Serial.println(" %");
 
+    // Création du message à transmettre
+    String message = "";
+
+    message += "Temperature:";
+    message += temperature;
+
+    message += ",Humidite:";
+    message += humidite;
+
+    message += ",Luminosite:";
+    message += etatLumiere;
+
+    // Envoi des données au XBee
+    xbee.println(message);
+
+    // Affichage du message transmis
+    Serial.println("Donnees envoyees au XBee :");
+    Serial.println(message);
+
   }
 
   // Séparation entre les mesures
   Serial.println("----------------------");
 
-  // Attendre 2 secondes avant la prochaine lecture
-  delay(2000);
-
+  // Attente de 1 seconde
+  delay(1000);
 }
 
